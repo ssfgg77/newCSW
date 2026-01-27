@@ -78,6 +78,9 @@ public class SchwabAccountController {
         if (account.isEmpty()) {
             return ResponseEntity.status(404).body("Account not found");
         }
+        if (!account.get().getConnectionId().equals(connection.get().getId())) {
+            return ResponseEntity.status(404).body("Account not found");
+        }
         return accountService.fetchAccount(connection.get(), account.get().getSchwabAccountId());
     }
 
