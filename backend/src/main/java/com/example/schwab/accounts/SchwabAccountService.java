@@ -56,6 +56,14 @@ public class SchwabAccountService {
         }
     }
 
+    public ResponseEntity<String> fetchAccounts(SchwabConnection connection) {
+        return apiClient.get("/accounts", connection);
+    }
+
+    public ResponseEntity<String> fetchAccount(SchwabConnection connection, String accountId) {
+        return apiClient.get("/accounts/" + accountId, connection);
+    }
+
     private String textOrNull(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value != null && !value.isNull() ? value.asText() : null;
