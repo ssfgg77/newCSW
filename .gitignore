@@ -3,7 +3,8 @@
 .env.*
 application.properties
 *.p12
-config/
+/config/
+backend/config/
 
 # Build outputs
 backend/target/
