@@ -16,3 +16,7 @@ root folder is C:\myproject\codex5.2\new_oauth, do NOT look  or work beyond root
 - Start the backend from the `backend/` directory so `file:../web/` resolves to `<repo-root>/web/`.
 - Use the `dev` profile to enable static UI serving from `../web/`.
 
+#logging and secrets
+- Do not log OAuth codes, access/refresh tokens, client secrets, or full OAuth URLs with query strings.
+- When adding logs, scrub query strings and Authorization headers.
+
