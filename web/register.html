@@ -23,9 +23,45 @@
     </nav>
     <main class="container py-4">
       <h1 class="mb-3">Register</h1>
-      <p class="text-muted">Placeholder registration page.</p>
+      <div id="error" class="alert alert-danger d-none" role="alert"></div>
+      <div id="success" class="alert alert-success d-none" role="alert"></div>
+      <form id="register-form" class="col-md-6">
+        <div class="mb-3">
+          <label for="email" class="form-label">Email</label>
+          <input type="email" class="form-control" id="email" required />
+        </div>
+        <div class="mb-3">
+          <label for="password" class="form-label">Password</label>
+          <input type="password" class="form-control" id="password" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Create account</button>
+      </form>
     </main>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/assets/js/app.js"></script>
+    <script>
+      const form = document.getElementById("register-form");
+      const errorEl = document.getElementById("error");
+      const successEl = document.getElementById("success");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errorEl.classList.add("d-none");
+        successEl.classList.add("d-none");
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+        const res = await apiFetch("/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        if (res.ok) {
+          successEl.textContent = "Account created. Please log in.";
+          successEl.classList.remove("d-none");
+          return;
+        }
+        errorEl.textContent = "Registration failed. Try a different email.";
+        errorEl.classList.remove("d-none");
+      });
+    </script>
   </body>
 </html>
