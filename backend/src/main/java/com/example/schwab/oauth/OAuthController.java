@@ -60,7 +60,8 @@ public class OAuthController {
     public ResponseEntity<?> callback(
             @RequestParam(required = false) String error,
             @RequestParam(required = false) String code,
-            @RequestParam(required = false) String state) {
+            @RequestParam(required = false) String state,
+            HttpServletRequest request) {
         if (error != null) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body("OAuth error: " + error);
@@ -68,6 +69,11 @@ public class OAuthController {
         if (code == null || state == null) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body("Missing code or state");
+        }
+        boolean stateValid = stateService.consumeState(request.getSession(true), state);
+        if (!stateValid) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Invalid or expired state");
         }
         return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
                 .body("Callback received; token exchange not implemented yet");
