@@ -12,7 +12,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -52,6 +54,27 @@ public class SchwabOrderController {
             return ResponseEntity.status(404).body("Account not found");
         }
         return orderService.listOrders(connection.get(), account.get().getSchwabAccountId());
+    }
+
+    @PostMapping("/preview")
+    public ResponseEntity<?> previewOrder(
+            @PathVariable Long accountId,
+            @RequestBody String body) {
+        Optional<UserEntity> user = currentUser();
+        if (user.isEmpty()) {
+            return ResponseEntity.status(401).build();
+        }
+        Optional<SchwabConnection> connection =
+                connectionRepository.findByUserId(user.get().getId());
+        if (connection.isEmpty()) {
+            return ResponseEntity.status(404).body("No Schwab connection");
+        }
+        Optional<SchwabAccount> account = accountRepository.findById(accountId);
+        if (account.isEmpty()
+                || !account.get().getConnectionId().equals(connection.get().getId())) {
+            return ResponseEntity.status(404).body("Account not found");
+        }
+        return orderService.previewOrder(connection.get(), account.get().getSchwabAccountId(), body);
     }
 
     private Optional<UserEntity> currentUser() {
