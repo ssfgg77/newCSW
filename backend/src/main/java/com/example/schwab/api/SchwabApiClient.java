@@ -55,6 +55,31 @@ public class SchwabApiClient {
         return response;
     }
 
+    public ResponseEntity<String> post(String path, SchwabConnection connection, String body) {
+        SchwabConnection refreshed = refreshIfExpired(connection);
+        ResponseEntity<String> response = doPost(path, refreshed.getAccessTokenEnc(), body);
+        if (response.getStatusCode() == HttpStatus.UNAUTHORIZED) {
+            if (refreshed.getRefreshTokenEnc() == null) {
+                markReconnect(refreshed);
+                return response;
+            }
+            try {
+                TokenResponse tokenResponse = tokenService.refresh(refreshed.getRefreshTokenEnc());
+                if (tokenResponse != null && tokenResponse.access_token() != null) {
+                    refreshed = updateConnectionTokens(refreshed, tokenResponse);
+                    response = doPost(path, refreshed.getAccessTokenEnc(), body);
+                }
+            } catch (TokenRefreshException ex) {
+                markReconnect(refreshed);
+                return response;
+            }
+            if (response.getStatusCode() == HttpStatus.UNAUTHORIZED) {
+                markReconnect(refreshed);
+            }
+        }
+        return response;
+    }
+
     private SchwabConnection refreshIfExpired(SchwabConnection connection) {
         if (connection.getExpiresAt() == null || connection.getRefreshTokenEnc() == null) {
             if (connection.getRefreshTokenEnc() == null) {
@@ -90,6 +115,22 @@ public class SchwabApiClient {
                     return ResponseEntity.status(res.getStatusCode())
                             .headers(res.getHeaders())
                             .body(body);
+                });
+    }
+
+    private ResponseEntity<String> doPost(String path, String accessToken, String body) {
+        return restClient.post()
+                .uri(path)
+                .header("Authorization", "Bearer " + accessToken)
+                .body(body)
+                .exchange((req, res) -> {
+                    String responseBody = null;
+                    if (res.getBody() != null) {
+                        responseBody = new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8);
+                    }
+                    return ResponseEntity.status(res.getStatusCode())
+                            .headers(res.getHeaders())
+                            .body(responseBody);
                 });
     }
 
