@@ -31,6 +31,27 @@
           <a class="btn btn-primary" href="/oauth/connect">Connect Schwab</a>
         </div>
       </div>
+      <div class="row">
+        <div class="col-md-5 mb-4">
+          <div class="card">
+            <div class="card-body">
+              <h5 class="card-title">Accounts</h5>
+              <div id="accounts-loading" class="text-muted">Loading…</div>
+              <div id="accounts-empty" class="text-muted d-none">No accounts.</div>
+              <div id="accounts-error" class="text-danger d-none">Failed to load accounts.</div>
+              <ul id="accounts-list" class="list-group mt-3"></ul>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-7 mb-4">
+          <div class="card">
+            <div class="card-body">
+              <h5 class="card-title">Positions</h5>
+              <pre id="positions-detail" class="small text-muted mb-0">Select an account to view details.</pre>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/assets/js/app.js"></script>
@@ -55,6 +76,47 @@
         alertEl.classList.add("d-none");
         statusEl.textContent = "Not connected";
       }
+
+      async function loadAccounts() {
+        const loading = document.getElementById("accounts-loading");
+        const empty = document.getElementById("accounts-empty");
+        const error = document.getElementById("accounts-error");
+        const list = document.getElementById("accounts-list");
+        const detail = document.getElementById("positions-detail");
+        loading.classList.remove("d-none");
+        empty.classList.add("d-none");
+        error.classList.add("d-none");
+        list.innerHTML = "";
+        const res = await apiFetch("/api/schwab/accounts");
+        if (!res.ok) {
+          loading.classList.add("d-none");
+          error.classList.remove("d-none");
+          return;
+        }
+        const accounts = await res.json();
+        loading.classList.add("d-none");
+        if (!accounts.length) {
+          empty.classList.remove("d-none");
+          return;
+        }
+        accounts.forEach((acct) => {
+          const li = document.createElement("li");
+          li.className = "list-group-item list-group-item-action";
+          li.textContent = acct.displayAccountNumber || acct.schwabAccountId;
+          li.addEventListener("click", async () => {
+            detail.textContent = "Loading…";
+            const resp = await apiFetch(`/api/schwab/accounts/${acct.id}`);
+            if (!resp.ok) {
+              detail.textContent = "Failed to load account details.";
+              return;
+            }
+            detail.textContent = await resp.text();
+          });
+          list.appendChild(li);
+        });
+      }
+
+      loadAccounts();
     </script>
   </body>
 </html>
