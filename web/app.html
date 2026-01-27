@@ -23,6 +23,7 @@
     </nav>
     <main class="container py-4">
       <h1 class="mb-3">Dashboard</h1>
+      <div id="connect-alert" class="alert d-none" role="alert"></div>
       <div class="card mb-4">
         <div class="card-body">
           <h5 class="card-title">Schwab Connection</h5>
@@ -33,5 +34,22 @@
     </main>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/assets/js/app.js"></script>
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const status = params.get("status");
+      const alertEl = document.getElementById("connect-alert");
+      if (status === "connected") {
+        alertEl.textContent = "Schwab connected successfully.";
+        alertEl.className = "alert alert-success";
+      } else if (status === "error") {
+        alertEl.textContent = "Schwab connection failed. Please try again.";
+        alertEl.className = "alert alert-danger";
+      } else if (status === "reconnect") {
+        alertEl.textContent = "Schwab reconnect required. Please reconnect.";
+        alertEl.className = "alert alert-warning";
+      } else {
+        alertEl.classList.add("d-none");
+      }
+    </script>
   </body>
 </html>

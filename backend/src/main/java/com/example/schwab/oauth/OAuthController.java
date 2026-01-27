@@ -80,25 +80,32 @@ public class OAuthController {
             @RequestParam(required = false) String state,
             HttpServletRequest request) {
         if (error != null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body("OAuth error: " + error);
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create("/app.html?status=error"))
+                    .build();
         }
         if (code == null || state == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body("Missing code or state");
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create("/app.html?status=error"))
+                    .build();
         }
         boolean stateValid = stateService.consumeState(request.getSession(true), state);
         if (!stateValid) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body("Invalid or expired state");
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create("/app.html?status=error"))
+                    .build();
         }
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create("/login.html"))
+                    .build();
         }
         Optional<UserEntity> user = userService.findByEmail(authentication.getName());
         if (user.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not found");
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create("/login.html"))
+                    .build();
         }
 
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
@@ -114,13 +121,15 @@ public class OAuthController {
                     .retrieve()
                     .body(TokenResponse.class);
         } catch (RestClientResponseException ex) {
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                    .body("Token exchange failed: " + ex.getRawStatusCode());
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create("/app.html?status=error"))
+                    .build();
         }
 
         if (tokenResponse == null || tokenResponse.access_token() == null) {
-            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                    .body("Token exchange returned no access token");
+            return ResponseEntity.status(HttpStatus.FOUND)
+                    .location(URI.create("/app.html?status=error"))
+                    .build();
         }
 
         SchwabConnection connection = connectionRepository.findByUserId(user.get().getId())
@@ -140,7 +149,7 @@ public class OAuthController {
         connectionRepository.save(connection);
 
         return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create("/app.html"))
+                .location(URI.create("/app.html?status=connected"))
                 .build();
     }
 
