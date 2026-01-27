@@ -2,7 +2,7 @@
 .env
 .env.*
 application.properties
-!backend/src/test/resources/application.properties
+backend/src/test/resources/application.properties
 *.p12
 /config/
 backend/config/
