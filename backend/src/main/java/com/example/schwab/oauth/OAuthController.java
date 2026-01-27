@@ -1,0 +1,69 @@
+package com.example.schwab.oauth;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.util.Optional;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
+
+@RestController
+@RequestMapping("/oauth")
+public class OAuthController {
+
+    private final SchwabOAuthProperties properties;
+    private final OAuthStateService stateService;
+    private final RestClient restClient;
+
+    public OAuthController(SchwabOAuthProperties properties, OAuthStateService stateService) {
+        this.properties = properties;
+        this.stateService = stateService;
+        this.restClient = RestClient.create();
+    }
+
+    @GetMapping("/connect")
+    public ResponseEntity<?> connect(HttpServletRequest request) {
+        String state = stateService.createState(request.getSession(true));
+        URI authorizeUri = UriComponentsBuilder.fromUriString(properties.getAuthorizeUrl())
+                .queryParam("client_id", properties.getClientId())
+                .queryParam("client_secret", properties.getClientSecret())
+                .queryParam("redirect_uri", properties.getRedirectUri())
+                .queryParam("state", state)
+                .queryParamIfPresent("scope", Optional.ofNullable(properties.getScopes()))
+                .build(true)
+                .toUri();
+
+        ResponseEntity<Void> response = restClient.get()
+                .uri(authorizeUri)
+                .exchange((req, res) -> ResponseEntity.status(res.getStatusCode())
+                        .headers(res.getHeaders())
+                        .build());
+
+        if (!response.getStatusCode().is3xxRedirection()) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body("Schwab authorize did not return redirect");
+        }
+        URI location = response.getHeaders().getLocation();
+        if (location == null || !isAllowedRedirect(location)) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body("Invalid Schwab redirect location");
+        }
+        return ResponseEntity.status(HttpStatus.FOUND).location(location).build();
+    }
+
+    private boolean isAllowedRedirect(URI uri) {
+        String host = uri.getHost();
+        if (host == null) {
+            return false;
+        }
+        String allowedHost = URI.create(properties.getAuthorizeUrl()).getHost();
+        if (allowedHost != null && host.equalsIgnoreCase(allowedHost)) {
+            return true;
+        }
+        return host.endsWith(".schwab.com") || host.endsWith(".schwabapi.com");
+    }
+}
