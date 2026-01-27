@@ -38,17 +38,22 @@
       const params = new URLSearchParams(window.location.search);
       const status = params.get("status");
       const alertEl = document.getElementById("connect-alert");
+      const statusEl = document.getElementById("connection-status");
       if (status === "connected") {
         alertEl.textContent = "Schwab connected successfully.";
         alertEl.className = "alert alert-success";
+        statusEl.textContent = "Connected";
       } else if (status === "error") {
         alertEl.textContent = "Schwab connection failed. Please try again.";
         alertEl.className = "alert alert-danger";
+        statusEl.textContent = "Not connected";
       } else if (status === "reconnect") {
         alertEl.textContent = "Schwab reconnect required. Please reconnect.";
         alertEl.className = "alert alert-warning";
+        statusEl.textContent = "Reconnect required";
       } else {
         alertEl.classList.add("d-none");
+        statusEl.textContent = "Not connected";
       }
     </script>
   </body>
