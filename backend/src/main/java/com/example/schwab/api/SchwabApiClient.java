@@ -4,6 +4,7 @@ import com.example.schwab.oauth.SchwabConnection;
 import com.example.schwab.oauth.SchwabConnectionRepository;
 import com.example.schwab.oauth.SchwabTokenService;
 import com.example.schwab.oauth.TokenResponse;
+import com.example.schwab.oauth.TokenRefreshException;
 import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import org.springframework.http.HttpStatus;
@@ -33,10 +34,22 @@ public class SchwabApiClient {
         SchwabConnection refreshed = refreshIfExpired(connection);
         ResponseEntity<String> response = doGet(path, refreshed.getAccessTokenEnc());
         if (response.getStatusCode() == HttpStatus.UNAUTHORIZED) {
-            TokenResponse tokenResponse = tokenService.refresh(refreshed.getRefreshTokenEnc());
-            if (tokenResponse != null && tokenResponse.access_token() != null) {
-                refreshed = updateConnectionTokens(refreshed, tokenResponse);
-                response = doGet(path, refreshed.getAccessTokenEnc());
+            if (refreshed.getRefreshTokenEnc() == null) {
+                markReconnect(refreshed);
+                return response;
+            }
+            try {
+                TokenResponse tokenResponse = tokenService.refresh(refreshed.getRefreshTokenEnc());
+                if (tokenResponse != null && tokenResponse.access_token() != null) {
+                    refreshed = updateConnectionTokens(refreshed, tokenResponse);
+                    response = doGet(path, refreshed.getAccessTokenEnc());
+                }
+            } catch (TokenRefreshException ex) {
+                markReconnect(refreshed);
+                return response;
+            }
+            if (response.getStatusCode() == HttpStatus.UNAUTHORIZED) {
+                markReconnect(refreshed);
             }
         }
         return response;
@@ -44,16 +57,25 @@ public class SchwabApiClient {
 
     private SchwabConnection refreshIfExpired(SchwabConnection connection) {
         if (connection.getExpiresAt() == null || connection.getRefreshTokenEnc() == null) {
+            if (connection.getRefreshTokenEnc() == null) {
+                markReconnect(connection);
+            }
             return connection;
         }
         if (connection.getExpiresAt().isAfter(Instant.now())) {
             return connection;
         }
-        TokenResponse tokenResponse = tokenService.refresh(connection.getRefreshTokenEnc());
-        if (tokenResponse == null || tokenResponse.access_token() == null) {
+        try {
+            TokenResponse tokenResponse = tokenService.refresh(connection.getRefreshTokenEnc());
+            if (tokenResponse == null || tokenResponse.access_token() == null) {
+                markReconnect(connection);
+                return connection;
+            }
+            return updateConnectionTokens(connection, tokenResponse);
+        } catch (TokenRefreshException ex) {
+            markReconnect(connection);
             return connection;
         }
-        return updateConnectionTokens(connection, tokenResponse);
     }
 
     private ResponseEntity<String> doGet(String path, String accessToken) {
@@ -81,5 +103,11 @@ public class SchwabApiClient {
         }
         connection.setUpdatedAt(Instant.now());
         return connectionRepository.save(connection);
+    }
+
+    private void markReconnect(SchwabConnection connection) {
+        connection.setStatus("NEEDS_RECONNECT");
+        connection.setUpdatedAt(Instant.now());
+        connectionRepository.save(connection);
     }
 }
