@@ -77,6 +77,27 @@ public class SchwabOrderController {
         return orderService.previewOrder(connection.get(), account.get().getSchwabAccountId(), body);
     }
 
+    @PostMapping
+    public ResponseEntity<?> placeOrder(
+            @PathVariable Long accountId,
+            @RequestBody String body) {
+        Optional<UserEntity> user = currentUser();
+        if (user.isEmpty()) {
+            return ResponseEntity.status(401).build();
+        }
+        Optional<SchwabConnection> connection =
+                connectionRepository.findByUserId(user.get().getId());
+        if (connection.isEmpty()) {
+            return ResponseEntity.status(404).body("No Schwab connection");
+        }
+        Optional<SchwabAccount> account = accountRepository.findById(accountId);
+        if (account.isEmpty()
+                || !account.get().getConnectionId().equals(connection.get().getId())) {
+            return ResponseEntity.status(404).body("Account not found");
+        }
+        return orderService.placeOrder(connection.get(), account.get().getSchwabAccountId(), body);
+    }
+
     private Optional<UserEntity> currentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) {
