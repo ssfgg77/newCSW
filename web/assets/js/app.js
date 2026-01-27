@@ -13,11 +13,20 @@ function withCsrf(headers) {
 async function apiFetch(url, options = {}) {
   const headers = new Headers(options.headers || {});
   withCsrf(headers);
-  return fetch(url, {
+  const response = await fetch(url, {
     credentials: "include",
     ...options,
     headers,
   });
+  if (response.status === 401) {
+    window.location.href = "/login.html";
+  }
+  return response;
 }
 
 window.apiFetch = apiFetch;
+
+window.logout = async function logout() {
+  await apiFetch("/logout", { method: "POST" });
+  window.location.href = "/login.html";
+};
