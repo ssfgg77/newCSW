@@ -27,7 +27,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 
 class SchwabWireMockIntegrationTests {
@@ -101,7 +100,7 @@ class SchwabWireMockIntegrationTests {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEqualTo("ok");
-        verify(getRequestedFor(urlEqualTo("/resource"))
+        wireMock.verify(getRequestedFor(urlEqualTo("/resource"))
                 .withHeader("Authorization", equalTo("Bearer access-token")));
     }
 }
