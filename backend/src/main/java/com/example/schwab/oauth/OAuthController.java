@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -53,6 +54,23 @@ public class OAuthController {
                     .body("Invalid Schwab redirect location");
         }
         return ResponseEntity.status(HttpStatus.FOUND).location(location).build();
+    }
+
+    @GetMapping("/callback")
+    public ResponseEntity<?> callback(
+            @RequestParam(required = false) String error,
+            @RequestParam(required = false) String code,
+            @RequestParam(required = false) String state) {
+        if (error != null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("OAuth error: " + error);
+        }
+        if (code == null || state == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body("Missing code or state");
+        }
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
+                .body("Callback received; token exchange not implemented yet");
     }
 
     private boolean isAllowedRedirect(URI uri) {
