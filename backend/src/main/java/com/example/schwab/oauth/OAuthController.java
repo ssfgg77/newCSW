@@ -35,12 +35,13 @@ public class OAuthController {
             SchwabOAuthProperties properties,
             OAuthStateService stateService,
             UserService userService,
-            SchwabConnectionRepository connectionRepository) {
+            SchwabConnectionRepository connectionRepository,
+            RestClient.Builder restClientBuilder) {
         this.properties = properties;
         this.stateService = stateService;
         this.userService = userService;
         this.connectionRepository = connectionRepository;
-        this.restClient = RestClient.create();
+        this.restClient = restClientBuilder.clone().build();
     }
 
     @GetMapping("/connect")
