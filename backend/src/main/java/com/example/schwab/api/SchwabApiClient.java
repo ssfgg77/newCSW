@@ -23,11 +23,12 @@ public class SchwabApiClient {
     public SchwabApiClient(
             SchwabApiProperties apiProperties,
             SchwabTokenService tokenService,
-            SchwabConnectionRepository connectionRepository) {
+            SchwabConnectionRepository connectionRepository,
+            RestClient.Builder restClientBuilder) {
         this.apiProperties = apiProperties;
         this.tokenService = tokenService;
         this.connectionRepository = connectionRepository;
-        this.restClient = RestClient.builder().baseUrl(apiProperties.getBaseUrl()).build();
+        this.restClient = restClientBuilder.clone().baseUrl(apiProperties.getBaseUrl()).build();
     }
 
     public ResponseEntity<String> get(String path, SchwabConnection connection) {

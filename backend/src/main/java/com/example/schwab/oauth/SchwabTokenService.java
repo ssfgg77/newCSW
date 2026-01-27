@@ -13,9 +13,9 @@ public class SchwabTokenService {
     private final SchwabOAuthProperties properties;
     private final RestClient restClient;
 
-    public SchwabTokenService(SchwabOAuthProperties properties) {
+    public SchwabTokenService(SchwabOAuthProperties properties, RestClient.Builder restClientBuilder) {
         this.properties = properties;
-        this.restClient = RestClient.create();
+        this.restClient = restClientBuilder.clone().build();
     }
 
     public TokenResponse refresh(String refreshToken) {
