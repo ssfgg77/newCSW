@@ -1,0 +1,25 @@
+# Secrets & local config
+.env
+.env.*
+application.properties
+*.p12
+config/
+
+# Build outputs
+backend/target/
+backend/build/
+**/out/
+
+# Logs
+*.log
+logs/
+
+# IDE / OS
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Optional frontend artifacts
+web/node_modules/
