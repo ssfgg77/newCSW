@@ -2,15 +2,24 @@ package com.example.schwab.oauth;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
+import java.time.Instant;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
+import com.example.schwab.auth.UserEntity;
+import com.example.schwab.auth.UserService;
 
 @RestController
 @RequestMapping("/oauth")
@@ -18,11 +27,19 @@ public class OAuthController {
 
     private final SchwabOAuthProperties properties;
     private final OAuthStateService stateService;
+    private final UserService userService;
+    private final SchwabConnectionRepository connectionRepository;
     private final RestClient restClient;
 
-    public OAuthController(SchwabOAuthProperties properties, OAuthStateService stateService) {
+    public OAuthController(
+            SchwabOAuthProperties properties,
+            OAuthStateService stateService,
+            UserService userService,
+            SchwabConnectionRepository connectionRepository) {
         this.properties = properties;
         this.stateService = stateService;
+        this.userService = userService;
+        this.connectionRepository = connectionRepository;
         this.restClient = RestClient.create();
     }
 
@@ -75,8 +92,56 @@ public class OAuthController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body("Invalid or expired state");
         }
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED)
-                .body("Callback received; token exchange not implemented yet");
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+        }
+        Optional<UserEntity> user = userService.findByEmail(authentication.getName());
+        if (user.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not found");
+        }
+
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "authorization_code");
+        form.add("code", code);
+
+        TokenResponse tokenResponse;
+        try {
+            tokenResponse = restClient.post()
+                    .uri(properties.getTokenUrl())
+                    .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                    .body(form)
+                    .retrieve()
+                    .body(TokenResponse.class);
+        } catch (RestClientResponseException ex) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body("Token exchange failed: " + ex.getRawStatusCode());
+        }
+
+        if (tokenResponse == null || tokenResponse.access_token() == null) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body("Token exchange returned no access token");
+        }
+
+        SchwabConnection connection = connectionRepository.findByUserId(user.get().getId())
+                .orElseGet(SchwabConnection::new);
+        connection.setUserId(user.get().getId());
+        connection.setStatus("CONNECTED");
+        connection.setAccessTokenEnc(tokenResponse.access_token());
+        connection.setRefreshTokenEnc(tokenResponse.refresh_token());
+        connection.setScopes(tokenResponse.scope());
+        if (tokenResponse.expires_in() != null) {
+            connection.setExpiresAt(Instant.now().plusSeconds(tokenResponse.expires_in()));
+        }
+        if (connection.getCreatedAt() == null) {
+            connection.setCreatedAt(Instant.now());
+        }
+        connection.setUpdatedAt(Instant.now());
+        connectionRepository.save(connection);
+
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(URI.create("/app.html"))
+                .build();
     }
 
     private boolean isAllowedRedirect(URI uri) {
@@ -90,4 +155,11 @@ public class OAuthController {
         }
         return host.endsWith(".schwab.com") || host.endsWith(".schwabapi.com");
     }
+
+    public record TokenResponse(
+            String access_token,
+            String refresh_token,
+            Integer expires_in,
+            String token_type,
+            String scope) {}
 }
