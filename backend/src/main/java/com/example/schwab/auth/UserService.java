@@ -41,4 +41,9 @@ public class UserService {
         user.get().setLastLoginAt(Instant.now());
         return Optional.of(userRepository.save(user.get()));
     }
+
+    @Transactional(readOnly = true)
+    public Optional<UserEntity> findByEmail(String email) {
+        return userRepository.findByEmail(email);
+    }
 }
