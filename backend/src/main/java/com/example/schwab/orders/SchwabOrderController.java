@@ -25,16 +25,19 @@ public class SchwabOrderController {
     private final SchwabConnectionRepository connectionRepository;
     private final SchwabAccountRepository accountRepository;
     private final SchwabOrderService orderService;
+    private final OrderAuditService auditService;
 
     public SchwabOrderController(
             UserService userService,
             SchwabConnectionRepository connectionRepository,
             SchwabAccountRepository accountRepository,
-            SchwabOrderService orderService) {
+            SchwabOrderService orderService,
+            OrderAuditService auditService) {
         this.userService = userService;
         this.connectionRepository = connectionRepository;
         this.accountRepository = accountRepository;
         this.orderService = orderService;
+        this.auditService = auditService;
     }
 
     @GetMapping
@@ -74,7 +77,16 @@ public class SchwabOrderController {
                 || !account.get().getConnectionId().equals(connection.get().getId())) {
             return ResponseEntity.status(404).body("Account not found");
         }
-        return orderService.previewOrder(connection.get(), account.get().getSchwabAccountId(), body);
+        ResponseEntity<String> response =
+                orderService.previewOrder(connection.get(), account.get().getSchwabAccountId(), body);
+        auditService.record(
+                user.get().getId(),
+                account.get().getSchwabAccountId(),
+                "PREVIEW",
+                body,
+                response.getBody(),
+                response.getStatusCode().is2xxSuccessful() ? "SUCCESS" : "FAILURE");
+        return response;
     }
 
     @PostMapping
@@ -95,7 +107,16 @@ public class SchwabOrderController {
                 || !account.get().getConnectionId().equals(connection.get().getId())) {
             return ResponseEntity.status(404).body("Account not found");
         }
-        return orderService.placeOrder(connection.get(), account.get().getSchwabAccountId(), body);
+        ResponseEntity<String> response =
+                orderService.placeOrder(connection.get(), account.get().getSchwabAccountId(), body);
+        auditService.record(
+                user.get().getId(),
+                account.get().getSchwabAccountId(),
+                "PLACE",
+                body,
+                response.getBody(),
+                response.getStatusCode().is2xxSuccessful() ? "SUCCESS" : "FAILURE");
+        return response;
     }
 
     private Optional<UserEntity> currentUser() {
